@@ -63,6 +63,18 @@ function readConsent(): StoredConsent | null {
   }
 }
 
+/** Rimuove i cookie di analisi (GA4 e Clarity) dopo la revoca del consenso. */
+function clearAnalyticsCookies() {
+  const root = window.location.hostname.replace(/^www\./, "");
+  document.cookie.split(";").forEach((entry) => {
+    const name = entry.split("=")[0].trim();
+    if (!/^(_ga|_ga_.+|_clck|_clsk)$/.test(name)) return;
+    const expired = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    document.cookie = expired;
+    document.cookie = `${expired}; domain=.${root}`;
+  });
+}
+
 export function openCookiePreferences() {
   window.dispatchEvent(new Event(OPEN_COOKIE_PREFERENCES_EVENT));
 }
@@ -87,6 +99,7 @@ const CookieBanner = () => {
   }, []);
 
   const handleConsent = (status: ConsentStatus) => {
+    const previous = readConsent()?.status;
     const now = Date.now();
     const data: StoredConsent = { status, timestamp: now, expires: now + CONSENT_DURATION_MS };
     try {
@@ -94,8 +107,15 @@ const CookieBanner = () => {
     } catch {
       // storage non disponibile
     }
-    pushConsent(status);
     setIsVisible(false);
+    // Scelta invariata: nessun nuovo evento, per non duplicare le misurazioni.
+    if (previous === status) return;
+    pushConsent(status);
+    // Revoca: gli strumenti già caricati si fermano solo ricaricando la pagina.
+    if (previous === "accepted") {
+      clearAnalyticsCookies();
+      window.location.reload();
+    }
   };
 
   if (!isVisible) return null;

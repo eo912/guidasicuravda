@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Mail, MapPin, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import Layout from "@/components/Layout";
+import { getOriginFields } from "@/lib/attribution";
 
 const FORMSPREE_ENDPOINT = "https://formspree.io/f/xpqvjjdl";
 
@@ -51,12 +52,18 @@ const Contatti = () => {
           numero_partecipanti: formData.partecipanti,
           localita: formData.localita,
           messaggio: formData.messaggio,
+          informativa_privacy: "accettata",
+          ...getOriginFields(),
         }),
       });
 
       if (!response.ok) {
         throw new Error("Invio non riuscito");
       }
+
+      // Conversione: solo dopo la conferma di Formspree, senza dati personali.
+      // GTM invia l'evento "lead" soltanto se il consenso analytics è concesso.
+      window.dataLayer?.push({ event: "gsv_form_success" });
 
       toast({
         title: "Messaggio inviato",
